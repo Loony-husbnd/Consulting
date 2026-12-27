@@ -9,26 +9,44 @@ body{font:16px sans-serif;display:flex;min-height:100vh;align-items:center;justi
 form{background:#fff;padding:24px;border:1px solid #ccc;border-radius:6px;width:260px}
 input,button{width:100%;box-sizing:border-box;padding:10px;font-size:16px;margin-top:10px}
 #m{color:#b00;font-size:14px;min-height:18px;margin-top:8px}
+[hidden]{display:none!important}
 </style></head><body>
 <form id="f" autocomplete="off">
 <label for="p">비밀번호</label>
 <input id="p" type="password" autofocus required>
-<button>열기</button>
+<button>확인</button>
+<div id="s" hidden>
+<button type="button" data-v="20261110">20261110</button>
+<button type="button" data-v="20261225">20261225</button>
+</div>
 <div id="m"></div>
 </form>
 <script>
+(()=>{
+const $=id=>document.getElementById(id);
 const b=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
-document.getElementById('f').onsubmit=async e=>{
+const load=async v=>(await fetch('data-'+v+'.json',{cache:'no-store'})).json();
+const dec=async(key,j)=>new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b(j.iv)},key,b(j.d)));
+let key;
+$('f').onsubmit=async e=>{
   e.preventDefault();
-  const m=document.getElementById('m'),pw=document.getElementById('p').value;
+  const m=$('m');
   m.style.color='#555';m.textContent='확인 중...';
   try{
-    const j=await (await fetch('data.json',{cache:'no-store'})).json();
-    const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']);
-    const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:b(j.s),iterations:j.it,hash:'SHA-256'},k,{name:'AES-GCM',length:256},false,['decrypt']);
-    const t=await crypto.subtle.decrypt({name:'AES-GCM',iv:b(j.iv)},key,b(j.d));
-    const html=new TextDecoder().decode(t);
-    document.open();document.write(html);document.close();
+    const j=await load('20261225');
+    const k=await crypto.subtle.importKey('raw',new TextEncoder().encode($('p').value),'PBKDF2',false,['deriveKey']);
+    const d=await crypto.subtle.deriveKey({name:'PBKDF2',salt:b(j.s),iterations:j.it,hash:'SHA-256'},k,{name:'AES-GCM',length:256},false,['decrypt']);
+    await dec(d,j);key=d;
+    for(const el of $('f').querySelectorAll('label,#p,#f>button'))el.hidden=true;
+    $('s').hidden=false;m.textContent='';
   }catch(err){m.style.color='#b00';m.textContent='비밀번호가 올바르지 않습니다.';}
 };
+$('s').onclick=async e=>{
+  const v=e.target.dataset.v;if(!v||!key)return;
+  try{
+    const html=await dec(key,await load(v));
+    document.open();document.write(html);document.close();
+  }catch(err){$('m').style.color='#b00';$('m').textContent='문서를 불러오지 못했습니다. 새로고침해 주세요.';}
+};
+})();
 </script></body></html>
